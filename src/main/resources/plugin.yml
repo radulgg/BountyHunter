@@ -1,0 +1,13 @@
+name: BountyHunter
+version: '${version}'
+
+main: main.bountyHunter.BountyHunter
+api-version: '1.21'
+softdepend: [Vault]
+
+authors: [ radul__ ]
+commands:
+  bounty:
+    description: Главная команда системы заказов на головы.
+    usage: /bounty [add/sell/reload]
+    aliases: [bh, bountyhunter]
