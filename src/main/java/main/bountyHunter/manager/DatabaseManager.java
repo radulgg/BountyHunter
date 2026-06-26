@@ -18,7 +18,7 @@ public class DatabaseManager {
     public DatabaseManager(BountyHunter plugin) {
         this.plugin = plugin;
         loadCredentials();
-        if (connect()) {
+        if (connect(true)) {
             createTable();
         }
     }
@@ -31,14 +31,16 @@ public class DatabaseManager {
         this.password = plugin.getConfig().getString("database.password");
     }
 
-    private boolean connect() {
+    private synchronized boolean connect(boolean isInitialCall) {
         if ("password".equals(password)) {
             plugin.getLogger().warning("=====================================================");
             plugin.getLogger().warning("Плагин запущен впервые!");
             plugin.getLogger().warning("Пожалуйста, настройте подключение к MySQL");
             plugin.getLogger().warning("в файле plugins/BountyHunter/config.yml");
             plugin.getLogger().warning("=====================================================");
-            plugin.getServer().getPluginManager().disablePlugin(plugin);
+            if (isInitialCall) {
+                plugin.getServer().getPluginManager().disablePlugin(plugin);
+            }
             return false;
         }
 
@@ -55,12 +57,14 @@ public class DatabaseManager {
         } catch (SQLException e) {
             plugin.getLogger().severe("Не удалось подключиться к MySQL! Проверьте настройки в config.yml");
             plugin.getLogger().severe("Причина: " + e.getMessage());
-            plugin.getServer().getPluginManager().disablePlugin(plugin);
+            if (isInitialCall) {
+                plugin.getServer().getPluginManager().disablePlugin(plugin);
+            }
             return false;
         }
     }
 
-    public boolean isConnected() {
+    public synchronized boolean isConnected() {
         try {
             return connection != null && !connection.isClosed();
         } catch (SQLException e) {
@@ -68,14 +72,14 @@ public class DatabaseManager {
         }
     }
 
-    public void disconnect() {
+    public synchronized void disconnect() {
         try {
             if (connection != null && !connection.isClosed()) {
                 connection.close();
                 plugin.getLogger().info("Соединение с MySQL закрыто!");
             }
         } catch (SQLException e) {
-            throw new RuntimeException(e);
+            e.printStackTrace();
         }
     }
 
@@ -92,7 +96,7 @@ public class DatabaseManager {
         }
     }
 
-    public Map<UUID, Integer> loadBounties() {
+    public synchronized Map<UUID, Integer> loadBounties() {
         Map<UUID, Integer> loadedBounties = new HashMap<>();
         if (!isConnected()) return loadedBounties;
 
@@ -113,36 +117,36 @@ public class DatabaseManager {
     }
 
     public void saveBountyAsync(UUID targetUUID, int amount) {
-        if (!isConnected()) return;
-
         Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
-            connect();
-            String sql = "INSERT INTO bh_bounties (target_uuid, price) VALUES (?, ?) " +
-                    "ON DUPLICATE KEY UPDATE price = ?;";
-            try (PreparedStatement ps = connection.prepareStatement(sql)) {
-                ps.setString(1, targetUUID.toString());
-                ps.setInt(2, amount);
-                ps.setInt(3, amount);
-                ps.executeUpdate();
-            } catch (SQLException e) {
-                plugin.getLogger().severe("Ошибка асинхронного сохранения заказа!");
-                throw new RuntimeException(e);
+            synchronized (this) {
+                if (!connect(false)) return;
+                String sql = "INSERT INTO bh_bounties (target_uuid, price) VALUES (?, ?) " +
+                        "ON DUPLICATE KEY UPDATE price = ?;";
+                try (PreparedStatement ps = connection.prepareStatement(sql)) {
+                    ps.setString(1, targetUUID.toString());
+                    ps.setInt(2, amount);
+                    ps.setInt(3, amount);
+                    ps.executeUpdate();
+                } catch (SQLException e) {
+                    plugin.getLogger().severe("Ошибка асинхронного сохранения заказа!");
+                    e.printStackTrace();
+                }
             }
         });
     }
 
     public void removeBountyAsync(UUID targetUUID) {
-        if (!isConnected()) return;
-
         Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
-            connect();
-            String sql = "DELETE FROM bh_bounties WHERE target_uuid = ?;";
-            try (PreparedStatement ps = connection.prepareStatement(sql)) {
-                ps.setString(1, targetUUID.toString());
-                ps.executeUpdate();
-            } catch (SQLException e) {
-                plugin.getLogger().severe("Ошибка асинхронного удаления заказа!");
-                throw new RuntimeException(e);
+            synchronized (this) {
+                if (!connect(false)) return;
+                String sql = "DELETE FROM bh_bounties WHERE target_uuid = ?;";
+                try (PreparedStatement ps = connection.prepareStatement(sql)) {
+                    ps.setString(1, targetUUID.toString());
+                    ps.executeUpdate();
+                } catch (SQLException e) {
+                    plugin.getLogger().severe("Ошибка асинхронного удаления заказа!");
+                    e.printStackTrace();
+                }
             }
         });
     }
