@@ -1,2 +1,11 @@
-# Project exclude paths
-/target/
+target/
+build/
+.gradle/
+
+.idea/
+*.iml
+*.iws
+*.ipr
+
+*.yml
+!src/main/resources/plugin.yml
