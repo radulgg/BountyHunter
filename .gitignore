@@ -1,11 +1,10 @@
-target/
-build/
-.gradle/
-
 .idea/
 *.iml
 *.iws
 *.ipr
-
-*.yml
-!src/main/resources/plugin.yml
+out/
+target/
+build/
+.gradle/
+.DS_Store
+Thumbs.db
