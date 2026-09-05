@@ -8,6 +8,11 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 
+/**
+ * Простая реализация управления БД на JDBC для небольших тестовых плагинов.
+ * Для высоконагруженных серверов с параллельными запросами использую HikariCP и CompletableFuture.
+ */
+
 public class DatabaseManager {
 
     private final BountyHunter plugin;
